@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { CAPTCHA_ERROR, useTurnstile } from "@/components/ui/turnstile";
 import { Logo, BrandMark } from "@/components/home/Logo";
 
 export default function LoginPage() {
@@ -16,6 +17,7 @@ function friendlySignInError(message: string): string {
     return "That email and password don't match. Check them, or reset your password.";
   if (/email not confirmed/i.test(message))
     return "Please confirm your email address first — check your inbox for the link.";
+  if (/captcha/i.test(message)) return CAPTCHA_ERROR;
   if (/rate limit|too many/i.test(message))
     return "Too many attempts. Please wait a minute and try again.";
   return "We couldn't sign you in just now. Please try again.";
@@ -27,16 +29,27 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const { widget: captcha, getToken } = useTurnstile();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
+    let captchaToken: string | undefined;
+    try {
+      captchaToken = await getToken();
+    } catch {
+      setError(CAPTCHA_ERROR);
+      setLoading(false);
+      return;
+    }
+
     const supabase = createClient();
     const { error: authError } = await supabase.auth.signInWithPassword({
       email,
       password,
+      options: { captchaToken },
     });
 
     if (authError) {
@@ -118,6 +131,8 @@ function LoginForm() {
               placeholder="••••••••"
             />
           </div>
+
+          {captcha}
 
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "Signing in…" : "Sign in"}

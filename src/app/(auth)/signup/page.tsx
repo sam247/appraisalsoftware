@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { CAPTCHA_ERROR, useTurnstile } from "@/components/ui/turnstile";
 import { Logo, BrandMark } from "@/components/home/Logo";
 
 export default function SignupPage() {
@@ -30,11 +31,21 @@ function SignupForm() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const signupStarted = useRef(false);
+  const { widget: captcha, getToken } = useTurnstile();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
+
+    let captchaToken: string | undefined;
+    try {
+      captchaToken = await getToken();
+    } catch {
+      setError(CAPTCHA_ERROR);
+      setLoading(false);
+      return;
+    }
 
     const supabase = createClient();
 
@@ -43,7 +54,7 @@ function SignupForm() {
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName } },
+      options: { data: { full_name: fullName }, captchaToken },
     });
 
     const alreadyRegistered =
@@ -60,9 +71,19 @@ function SignupForm() {
 
     // 2. Ensure a JWT for bootstrap (reuse signup session when present).
     if (!signUpData?.session) {
+      // CAPTCHA tokens are single use, so sign-in needs a fresh one.
+      let signInToken: string | undefined;
+      try {
+        signInToken = await getToken();
+      } catch {
+        setError(CAPTCHA_ERROR);
+        setLoading(false);
+        return;
+      }
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
+        options: { captchaToken: signInToken },
       });
       if (signInError) {
         setError(
@@ -205,6 +226,8 @@ function SignupForm() {
               placeholder="Min 8 characters"
             />
           </div>
+
+          {captcha}
 
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "Setting up…" : PRIMARY_CTA_LABEL}
