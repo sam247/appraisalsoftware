@@ -40,7 +40,9 @@ EXCEPTION WHEN OTHERS THEN
 END
 $function$;
 
-DROP TRIGGER IF EXISTS organizations_signup_alert ON public.organizations;
-CREATE TRIGGER organizations_signup_alert
+-- AFTER triggers fire in name order; "zz" keeps this after
+-- organizations_start_entitlement, whose row the outbox write guard needs.
+DROP TRIGGER IF EXISTS organizations_zz_signup_alert ON public.organizations;
+CREATE TRIGGER organizations_zz_signup_alert
   AFTER INSERT ON public.organizations
   FOR EACH ROW EXECUTE FUNCTION private.enqueue_signup_alert();
