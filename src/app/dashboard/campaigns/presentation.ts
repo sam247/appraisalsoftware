@@ -401,3 +401,24 @@ export function statusTone(
   // draft, needs_setup, and unknown → neutral
   return "neutral";
 }
+
+/** People get at least this many days between invitations and the close date. */
+export const MIN_RESPONSE_DAYS = 3;
+
+/** Earliest close date (YYYY-MM-DD) for a send date, or for today when sending now. */
+export function earliestCloseDate(sendDate: string, timezone: string, now = new Date()): string {
+  const start = sendDate || campaignLocalDate(now.toISOString(), timezone);
+  const [y, m, d] = start.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + MIN_RESPONSE_DAYS)).toISOString().slice(0, 10);
+}
+
+/** Bounds for moving a live/closed campaign's close date: tomorrow onwards, defaulting to the current date or two weeks out. */
+export function extendDateBounds(closesAt: string | null, timezone: string, now = Date.now()): { earliest: string; suggested: string } {
+  const day = 24 * 60 * 60 * 1000;
+  const local = (ms: number) => campaignLocalDate(new Date(ms).toISOString(), timezone);
+  const current = closesAt ? new Date(closesAt).getTime() : 0;
+  return {
+    earliest: local(now + day),
+    suggested: current > now + day ? local(current) : local(now + 14 * day),
+  };
+}

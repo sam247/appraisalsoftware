@@ -261,6 +261,9 @@ export default function RespondForm({
   const [phase, setPhase] = useState<Phase>(() => {
     if (alreadySubmitted) return "complete";
     if (preview && previewQuestionIndex !== undefined) return "questions";
+    // Everything answered but never submitted: go straight to the Submit step.
+    const saved = Object.fromEntries(initialAnswers.map((a) => [a.campaign_question_id, a]));
+    if (questions.length > 0 && questions.every((q) => isAnswered(saved[q.id]))) return "review";
     if (initialAnswers.some(isAnswered)) return "questions";
     return "cover";
   });
@@ -613,7 +616,7 @@ export default function RespondForm({
                 ? `${missingRequired.length} required question${missingRequired.length === 1 ? " still needs" : "s still need"} an answer.`
                 : saveState === "error"
                   ? "Some answers haven't saved yet — they'll be sent when you submit. Change anything you like first."
-                  : "Your answers are saved. Change anything you like, then submit when you're happy."}
+                  : "Your answers are saved as a draft but haven't been sent yet. Press Submit to send them."}
             </p>
           </div>
 

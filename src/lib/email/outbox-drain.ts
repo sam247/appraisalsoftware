@@ -4,6 +4,7 @@ import {
   type AppraisalEmailPayload,
 } from "@/lib/email/appraisal-invite";
 import { sendViaResend } from "@/lib/email/resend";
+import { buildSignupAlert, type SignupAlertPayload } from "@/lib/email/signup-alert";
 import { nextRetryAt, shouldRetryOutbox } from "@/lib/schedule/decisions";
 import { createServiceClient } from "@/lib/supabase/admin";
 import type { EmailOutbox } from "@/lib/types/database";
@@ -49,6 +50,8 @@ export async function drainEmailOutbox(limit = 50): Promise<DrainSummary> {
     try {
       if (row.kind === "appraisal_invite" || row.kind === "appraisal_reminder" || row.kind === "campaign_invite") {
         await deliverAppraisalEmail(supabase, row, summary);
+      } else if (row.kind === "signup_alert") {
+        await deliverSignupAlert(supabase, row, summary);
       } else {
         await markFailed(
           supabase,
@@ -174,6 +177,42 @@ async function deliverAppraisalEmail(
     error: result.error,
     retry,
   });
+}
+
+/** Internal "new sign-up" notice. The recipient comes from deployment config. */
+async function deliverSignupAlert(
+  supabase: ReturnType<typeof createServiceClient>,
+  row: EmailOutbox,
+  summary: DrainSummary,
+) {
+  const to = process.env.CONTACT_TO_EMAIL?.trim();
+  if (!to) {
+    await markFailed(supabase, row, "CONTACT_TO_EMAIL is not set", false);
+    summary.skipped++;
+    return;
+  }
+  const { text, html } = buildSignupAlert((row.payload ?? {}) as SignupAlertPayload);
+  const result = await sendViaResend({
+    to,
+    subject: row.subject || "New sign-up",
+    text,
+    html,
+    idempotencyKey: row.idempotency_key,
+  });
+  if (result.ok) {
+    const { error } = await supabase.rpc("mark_email_outbox_result", {
+      p_id: row.id,
+      p_ok: true,
+      p_provider_id: result.providerId,
+      p_error: null,
+      p_retry_at: null,
+    });
+    if (error) throw new Error(error.message);
+    summary.sent++;
+    return;
+  }
+  await markFailed(supabase, row, result.error, result.retryable && shouldRetryOutbox(row.attempts));
+  summary.failed++;
 }
 
 async function markFailed(

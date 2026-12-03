@@ -328,6 +328,33 @@ export async function closeCampaign(campaignId: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Extend a live campaign, or reopen a closed annual appraisal
+// ---------------------------------------------------------------------------
+export async function extendCampaign(campaignId: string, formData: FormData): Promise<void> {
+  await requireOrgAdmin();
+  const closeDate = String(formData.get("close_date") ?? "");
+  const reopening = formData.get("reopen") === "1";
+  const back = `/dashboard/campaigns/${campaignId}`;
+  if (!validDate(closeDate))
+    redirect(`${back}?error=${encodeURIComponent("Choose a valid close date")}`);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("extend_campaign", {
+    p_campaign_id: campaignId,
+    p_close_date: closeDate,
+  });
+  if (error) redirect(`${back}?error=${encodeURIComponent(friendlyError(error))}`);
+  revalidatePath(back);
+  revalidatePath("/dashboard/campaigns");
+  redirect(
+    `${back}?ok=${encodeURIComponent(
+      reopening
+        ? "Appraisal reopened. Anyone who hasn't submitted can use their original link again, and reminders will follow."
+        : "Close date updated",
+    )}`,
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Schedule campaign for later activation (opens_at)
 // ---------------------------------------------------------------------------
 export async function scheduleCampaign(
