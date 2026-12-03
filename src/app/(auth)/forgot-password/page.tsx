@@ -2,6 +2,7 @@
 
 import { Logo, BrandMark } from "@/components/home/Logo";
 import { Button } from "@/components/ui/button";
+import { CAPTCHA_ERROR, useTurnstile } from "@/components/ui/turnstile";
 import { createClient } from "@/lib/supabase/client";
 import { MailCheck } from "lucide-react";
 import Link from "next/link";
@@ -21,16 +22,35 @@ function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { widget: captcha, getToken } = useTurnstile();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
+    let captchaToken: string | undefined;
+    try {
+      captchaToken = await getToken();
+    } catch {
+      setError(CAPTCHA_ERROR);
+      setLoading(false);
+      return;
+    }
     const supabase = createClient();
     // Same message whether or not the address has an account, so this page
     // can't be used to discover who is registered.
-    await supabase.auth.resetPasswordForEmail(email.trim(), {
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      captchaToken,
     });
+    // Only a failed CAPTCHA is surfaced; other errors stay hidden so this page
+    // still can't reveal which addresses are registered.
+    if (resetError && /captcha/i.test(resetError.message)) {
+      setError(CAPTCHA_ERROR);
+      setLoading(false);
+      return;
+    }
     setSent(true);
     setLoading(false);
   }
@@ -68,6 +88,11 @@ function ForgotPasswordForm() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+                {error}
+              </div>
+            )}
             {expired && (
               <div role="alert" className="rounded-lg border border-warning-foreground/20 bg-warning px-4 py-3 text-sm text-warning-foreground">
                 That reset link has expired or was already used. Request a new one below.
@@ -89,6 +114,8 @@ function ForgotPasswordForm() {
                 placeholder="you@company.com"
               />
             </div>
+            {captcha}
+
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Sending…" : "Send reset link"}
             </Button>
