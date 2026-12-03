@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { closeCampaign } from "../actions";
+import { closeCampaign, extendCampaign } from "../actions";
 import AnnualDraftBuilder from "./annual-draft-builder";
 import Feedback360DraftBuilder from "./feedback-360-draft-builder";
 import ActivateButton from "./activate-button";
@@ -12,6 +12,7 @@ import {
   campaignLabels,
   responseLabels,
   campaignDate,
+  extendDateBounds,
   responseProgress,
   setupCompleteness,
   campaignTypeLabel,
@@ -428,6 +429,13 @@ export default async function CampaignDetailPage({
       </section>
 
       {campaign.status === "active" && (
+        <CloseDateForm campaign={campaign} id={id} reopen={false} />
+      )}
+      {campaign.status === "closed" && !is360 && (
+        <CloseDateForm campaign={campaign} id={id} reopen />
+      )}
+
+      {campaign.status === "active" && (
         <details className="border-t border-border pt-3">
           <summary className="cursor-pointer text-sm text-muted-foreground">
             Close this appraisal
@@ -444,6 +452,35 @@ export default async function CampaignDetailPage({
         </details>
       )}
     </div>
+  );
+}
+
+/** Extend a live campaign, or reopen a closed annual appraisal. */
+function CloseDateForm({ campaign, id, reopen }: { campaign: Campaign; id: string; reopen: boolean }) {
+  const tz = campaign.timezone;
+  const { earliest, suggested: current } = extendDateBounds(campaign.closes_at, tz);
+  return (
+    <details className="border-t border-border pt-3">
+      <summary className="cursor-pointer text-sm text-muted-foreground">
+        {reopen ? "Reopen this appraisal" : "Change the close date"}
+      </summary>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {reopen
+          ? "Anyone who hadn't submitted gets access again through their original link, including any answers they'd saved. Reminders resume automatically."
+          : "Give people more time, or bring the deadline forward. Links stay valid until the new date."}
+      </p>
+      <form action={extendCampaign.bind(null, id)} className="mt-2 flex flex-wrap items-end gap-3">
+        {reopen && <input type="hidden" name="reopen" value="1" />}
+        <label className="block text-sm font-medium">
+          New close date
+          <input type="date" name="close_date" required min={earliest} defaultValue={current} className="field mt-1 block bg-surface" />
+        </label>
+        <Button variant="outline" type="submit" size="sm">
+          {reopen ? "Reopen appraisal" : "Update close date"}
+        </Button>
+      </form>
+      <p className="mt-1.5 text-xs text-muted-foreground">Closes at the end of the selected day in {tz}.</p>
+    </details>
   );
 }
 

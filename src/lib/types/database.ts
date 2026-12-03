@@ -768,6 +768,10 @@ export type Database = {
         Args: { p_limit: number };
         Returns: number;
       };
+      extend_campaign: {
+        Args: { p_campaign_id: string; p_close_date: string };
+        Returns: undefined;
+      };
       close_campaign: {
         Args: { p_campaign_id: string };
         Returns: undefined;

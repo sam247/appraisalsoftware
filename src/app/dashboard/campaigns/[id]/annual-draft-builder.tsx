@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { campaignDate, campaignLocalDate, reminderSummary, setupCompleteness } from "../presentation";
+import { campaignDate, campaignLocalDate, reminderSummary, setupCompleteness, earliestCloseDate, MIN_RESPONSE_DAYS } from "../presentation";
 import { draftPrimaryAction, type DraftDeliveryMode } from "../draft-action";
 import DraftConfirmationDialog from "../draft-confirmation-dialog";
 import {
@@ -176,7 +176,7 @@ export default function AnnualDraftBuilder({
                     <label className="flex items-center gap-2 text-sm"><input type="radio" checked={mode === "later"} onChange={() => setMode("later")} />Send later</label>
                   </div></fieldset>
                   {mode === "later" && <label className="block max-w-xs text-sm font-medium">Send date<input type="date" className={field} value={sendDate} onChange={(e) => setSendDate(e.target.value)} /><span className="mt-1 block text-xs font-normal text-muted-foreground">Sends at 09:00 in {timezone}.</span></label>}
-                  <label className="block max-w-xs text-sm font-medium">Close date <span className="font-normal text-muted-foreground">Optional</span><input type="date" className={field} value={closeDate} onChange={(e) => setCloseDate(e.target.value)} /><span className="mt-1 block text-xs font-normal text-muted-foreground">Closes at the end of the selected day in {timezone}.</span></label>
+                  <label className="block max-w-xs text-sm font-medium">Close date <span className="font-normal text-muted-foreground">Optional</span><input type="date" className={field} min={earliestCloseDate(mode === "later" ? sendDate : "", timezone)} value={closeDate} onChange={(e) => setCloseDate(e.target.value)} /><span className="mt-1 block text-xs font-normal text-muted-foreground">Closes at the end of the selected day in {timezone}. Allow at least {MIN_RESPONSE_DAYS} days for responses.</span></label>
                   <p className="text-xs text-muted-foreground">{reminderSummary(reminderSettings)}.</p>
                 </div>}
                 {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

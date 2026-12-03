@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { CAPTCHA_ERROR, useTurnstile } from "@/components/ui/turnstile";
+import { isFreeEmail, WORK_EMAIL_REQUIRED } from "@/lib/auth/work-email";
 import { Logo, BrandMark } from "@/components/home/Logo";
 
 export default function SignupPage() {
@@ -35,8 +36,14 @@ function SignupForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
     setError(null);
+    // Checked before creating the login, so nobody is left with an account
+    // that can't start a workspace. The database enforces the same rule.
+    if (!inviteToken && isFreeEmail(email)) {
+      setError(WORK_EMAIL_REQUIRED);
+      return;
+    }
+    setLoading(true);
 
     let captchaToken: string | undefined;
     try {
